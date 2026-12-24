@@ -1,0 +1,83 @@
+name: Garnet platforms
+on: pull_request
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  platform:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: echo "the job continues"
+  container-no-sudo:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  container-no-systemd:
+    runs-on: ubuntu-latest
+    container: node:22-bookworm-slim
+    timeout-minutes: 10
+    steps:
+      - run: apt-get update -qq && apt-get install -y -qq sudo ca-certificates
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  sudo-needs-password:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          sudo sh -c 'grep -rl NOPASSWD /etc/sudoers.d | xargs rm -f; sed -i "/NOPASSWD/d" /etc/sudoers'
+          sudo -n true || echo "sudo now needs a password"
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  no-id-token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  rejected-token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+        with:
+          api_token: not-a-real-token
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  api-blocked:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: echo "127.0.0.1 api.garnet.ai" | sudo tee -a /etc/hosts
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: cat "$(dirname "$GITHUB_STEP_SUMMARY")"/step_summary_* || true
+  recorded-hosts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - id: garnet
+        uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - name: Reach one GitHub host, Garnet, this machine and example.com
+        run: |
+          for u in https://results-receiver.actions.githubusercontent.com/ https://api.garnet.ai/ http://127.0.0.1:9/ https://example.com/; do
+            curl -sS -m 15 -o /dev/null -w "$u %{http_code}\n" "$u" || true
+          done
+      - run: echo "report_url=${{ steps.garnet.outputs.report_url }}"
