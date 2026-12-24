@@ -6,8 +6,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
       - uses: actions/setup-node@v6
         with:
           node-version: 22
