@@ -1,0 +1,35 @@
+name: Garnet failed checks
+on: pull_request
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  signature-check-fails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Make the signature check fail with a stand-in gh
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          printf '#!/bin/sh\n[ "$1" = attestation ] && { echo "test: signature check fails"; exit 1; }\nexit 0\n' > "$RUNNER_TEMP/bin/gh"
+          chmod +x "$RUNNER_TEMP/bin/gh"; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: ls -l /usr/local/bin/jibril || echo "the sensor is not installed"
+      - run: echo "the job continues"
+  report-lookup-fails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: curl -sS -o /dev/null https://example.com/
+      - name: Block Garnet after recording started
+        run: echo "127.0.0.1 api.garnet.ai" | sudo tee -a /etc/hosts
+  report-lookup-works:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: garnet-org/action@800806fc092862eab406a1e7fab048a3608cfbef # v2.6.1
+      - run: curl -sS -o /dev/null https://example.com/
